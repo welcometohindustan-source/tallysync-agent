@@ -239,6 +239,22 @@ def set_autostart(enable):
     except Exception as e:
         return False, str(e)
 
+def _tally_candidate_dirs(drive):
+    """Install dirs to scan on a drive: the known names PLUS any folder whose
+    name starts with 'Tally' (covers TallyPrimeEditLog, TallyPrime Edit Log,
+    TallyPrime_2, etc.)."""
+    names = ['TallyPrime', 'TallyPrimeEditLog', 'TallyPrime Edit Log',
+             'Tally.ERP9', 'Tally9', 'TallyERP9']
+    for parent in (f'{drive}:\\', f'{drive}:\\Program Files',
+                   f'{drive}:\\Program Files (x86)'):
+        try:
+            for entry in os.listdir(parent):
+                if entry.lower().startswith('tally') and entry not in names:
+                    names.append(entry)
+        except OSError:
+            pass
+    return names
+
 def find_tally_exe_path():
     """Locate tally.exe / tallyprime.exe on disk — works even when Tally is
     NOT currently running (unlike find_tally_ini_data_root's process lookup),
@@ -265,9 +281,8 @@ def find_tally_exe_path():
     except Exception:
         pass
     # 2) Scan common install locations (same drives/dirs used elsewhere in this file).
-    common_dirs = ['TallyPrime', 'Tally.ERP9', 'Tally9', 'TallyERP9']
     for drive in 'CDEFGH':
-        for d in common_dirs:
+        for d in _tally_candidate_dirs(drive):
             for base in (f'{drive}:\\{d}', f'{drive}:\\Program Files\\{d}',
                          f'{drive}:\\Program Files (x86)\\{d}'):
                 for exe_name in ('tally.exe', 'tallyprime.exe'):
@@ -1411,9 +1426,8 @@ def find_tally_ini_data_root():
 
     # Strategy 3: scan common install locations on every drive letter
     if not exe_path:
-        common_dirs = ['TallyPrime', 'Tally.ERP9', 'Tally9', 'TallyERP9']
         for drive in 'CDEFGH':
-            for d in common_dirs:
+            for d in _tally_candidate_dirs(drive):
                 for base in (f'{drive}:\\{d}', f'{drive}:\\Program Files\\{d}', f'{drive}:\\Program Files (x86)\\{d}'):
                     for exe_name in ('tally.exe', 'tallyprime.exe'):
                         cand = os.path.join(base, exe_name)
